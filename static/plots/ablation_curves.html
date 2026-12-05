@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ablation Curves</title>
+  <link rel="stylesheet" href="../css/plots.css">
+  <script src="../js/mathjax-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <style>
+    .small-figure { padding: 12px; }
+    .chart-caption { text-align: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="figure small-figure">
+    <div class="title">Trade-offs in Structural Sharing and Appearance Capacity</div>
+    <div style="height: 16px;"></div>
+    <div class="grid">
+
+      <div class="panel">
+        <div class="panel-title">Ablation on the pruning rejection threshold \(\tau_r\)</div>
+        <div class="interaction-toolbar" aria-label="Interaction toolbar for thresh chart">
+          <button class="tool-btn is-active" id="tool-pan-thresh" type="button" aria-label="Pan mode" title="Pan">
+            <img class="tool-img" src="../logo/move.svg" alt="Pan" data-dark="../logo/move.svg" data-light="../logo/move-light.svg">
+          </button>
+          <button class="tool-btn" id="tool-zoom-thresh" type="button" aria-label="Zoom selection mode" title="Zoom selection">
+            <img class="tool-img" src="../logo/zoom-out.svg" alt="Zoom" data-dark="../logo/zoom-out.svg" data-light="../logo/zoom-out-light.svg">
+          </button>
+          <button class="tool-btn" id="tool-home-thresh" type="button" aria-label="Reset view" title="Reset view">
+            <img class="tool-img" src="../logo/home.svg" alt="Reset" data-dark="../logo/home.svg" data-light="../logo/home-light.svg">
+          </button>
+        </div>
+        <div class="chart-wrap">
+          <svg id="thresh-chart" viewBox="0 0 560 360" aria-label="Threshold ablation"></svg>
+          <div class="tooltip" id="thresh-tooltip"></div>
+          <div class="selection-rect" id="sel-thresh"></div>
+        </div>
+      </div>
+
+            <div class="panel">
+        <div class="panel-title">Ablation on the codebook size \(K_m\)</div>
+        <div class="interaction-toolbar" aria-label="Interaction toolbar for codebook chart">
+          <button class="tool-btn is-active" id="tool-pan-codebook" type="button" aria-label="Pan mode" title="Pan">
+            <img class="tool-img" src="../logo/move.svg" alt="Pan" data-dark="../logo/move.svg" data-light="../logo/move-light.svg">
+          </button>
+          <button class="tool-btn" id="tool-zoom-codebook" type="button" aria-label="Zoom selection mode" title="Zoom selection">
+            <img class="tool-img" src="../logo/zoom-out.svg" alt="Zoom" data-dark="../logo/zoom-out.svg" data-light="../logo/zoom-out-light.svg">
+          </button>
+          <button class="tool-btn" id="tool-home-codebook" type="button" aria-label="Reset view" title="Reset view">
+            <img class="tool-img" src="../logo/home.svg" alt="Reset" data-dark="../logo/home.svg" data-light="../logo/home-light.svg">
+          </button>
+        </div>
+        <div class="chart-wrap">
+          <svg id="codebook-chart" viewBox="0 0 560 360" aria-label="Codebook ablation"></svg>
+          <div class="tooltip" id="codebook-tooltip"></div>
+          <div class="selection-rect" id="sel-codebook"></div>
+        </div>
+      </div>
+
+    </div>
+    <p class="note">Outlined points mark the shared default: &tau;<sub>r</sub> = 0.005 and K<sub>m</sub> = 4096. Each curve follows the measured parameter order. Hover a point for its setting.</p>
+    <p class="note">The threshold sweep uses nominal K<sub>m</sub> = 4096; Proba-2 has actual K = 3385 / 3453 / 3341 at &tau;<sub>r</sub> = 0.007 / 0.009 / 0.011. In the codebook sweep, its nominal K<sub>m</sub> = 8192 is capped at 7264.</p>
+  </div>
+
+  <script>
+    // Static data from the current paper's THRESH.m and plot_ablation_codebook.m.
+    // Both default points reuse the Table 2 Full / Table 3 Ours packages.
+    // CR_s uses complete original FP32 ZIP bytes / complete compact ZIP bytes.
+    const codebookData = {
+  "cr": {
+    "SS1A_Real": [49.35913892271, 41.941852250808, 32.952885557843, 23.482011321115, 15.290659901166],
+    "SS1A_Virtual": [56.165295759492, 49.222182272572, 40.678666473986, 31.057768405707, 21.500812304809],
+    "Proba2": [49.803923859977, 37.031270515544, 25.4044196297, 15.940302291079, 9.767094074224],
+    "VenusExpress": [48.895034316607, 42.398412443097, 34.394819584712, 25.443623258015, 17.131089866816],
+    "Acrimsat": [53.341622211823, 44.542832208821, 34.296843439662, 23.887278117255, 15.315805361132]
+  },
+  "psnr": {
+    "SS1A_Real": [39.858266614278, 40.187117513021, 40.542518285116, 40.865611546834, 41.091056543986],
+    "SS1A_Virtual": [38.800667559306, 39.682173487345, 40.426321907043, 41.02885509491, 41.659190419515],
+    "Proba2": [38.202973709106, 39.062853431702, 39.88611735026, 40.286219660441, 40.643198254903],
+    "VenusExpress": [38.072118047078, 38.545089912415, 38.957825800578, 39.381056315104, 39.715036214193],
+    "Acrimsat": [41.209030749003, 41.850009396871, 42.363891334534, 42.831030451457, 43.161834996541]
+  },
+  "Km": {
+    "SS1A_Real": [512, 1024, 2048, 4096, 8192],
+    "SS1A_Virtual": [512, 1024, 2048, 4096, 8192],
+    "Proba2": [512, 1024, 2048, 4096, 8192],
+    "VenusExpress": [512, 1024, 2048, 4096, 8192],
+    "Acrimsat": [512, 1024, 2048, 4096, 8192]
+  },
+  "actualK": {
+    "SS1A_Real": [512, 1024, 2048, 4096, 8192],
+    "SS1A_Virtual": [512, 1024, 2048, 4096, 8192],
+    "Proba2": [512, 1024, 2048, 4096, 7264],
+    "VenusExpress": [512, 1024, 2048, 4096, 8192],
+    "Acrimsat": [512, 1024, 2048, 4096, 8192]
+  }
+};
+
+    const threshData = {
+  "SS1A_Real": {
+    "cr": [22.636986560666, 23.482011321115, 23.474932664441, 24.898975057553, 24.879809078292],
+    "psnr": [41.004430618286, 40.865611546834, 40.794518254598, 40.273502197266, 40.241440798442],
+    "tao": [0.003, 0.005, 0.007, 0.009, 0.011],
+    "actualK": [4096, 4096, 4096, 4096, 4096]
+  },
+  "SS1A_Virtual": {
+    "cr": [30.134551009484, 31.057768405707, 32.284176, 32.571524, 40.488475412274],
+    "psnr": [41.431991551717, 41.02885509491, 40.5345, 40.476, 36.984739901225],
+    "tao": [0.003, 0.005, 0.007, 0.009, 0.011],
+    "actualK": [4096, 4096, 4096, 4096, 4096]
+  },
+  "Proba2": {
+    "cr": [12.515679271971, 15.940302291079, 20.957813353732, 20.597398273571, 21.361894206886],
+    "psnr": [43.946269493103, 40.286219660441, 35.703611907959, 35.876426900228, 35.603234570821],
+    "tao": [0.003, 0.005, 0.007, 0.009, 0.011],
+    "actualK": [4096, 4096, 3385, 3453, 3341]
+  },
+  "VenusExpress": {
+    "cr": [24.956034617477, 25.443623258015, 30.223382019973, 40.633649317267, 40.510858133231],
+    "psnr": [39.558242670695, 39.381056315104, 37.855823898315, 32.869287605286, 32.727676798503],
+    "tao": [0.003, 0.005, 0.007, 0.009, 0.011],
+    "actualK": [4096, 4096, 4096, 4096, 4096]
+  },
+  "Acrimsat": {
+    "cr": [20.896463942825, 23.887278117255, 24.90783667916, 27.407799173213, 29.446275270247],
+    "psnr": [43.576175041199, 42.831030451457, 42.38920539856, 39.434222691854, 35.37723467509],
+    "tao": [0.003, 0.005, 0.007, 0.009, 0.011],
+    "actualK": [4096, 4096, 4096, 4096, 4096]
+  }
+};
+
+    const seriesOrder = ['SS1A_Real','SS1A_Virtual','Proba2','VenusExpress','Acrimsat'];
+    const seriesNames = {
+      SS1A_Real: 'SS-1A (Real)', SS1A_Virtual: 'SS-1A (Virtual)', Proba2: 'Proba-2', VenusExpress: 'Venus Express', Acrimsat: 'Acrimsat'
+    };
+
+    const colors = [ 'rgb(0,114,189)', 'rgb(217,83,25)', 'rgb(126,47,142)', 'rgb(237,177,32)', 'rgb(119,172,48)' ];
+
+    function svgEl(tag, attrs={}){ const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for(const k in attrs) el.setAttribute(k, attrs[k]); return el; }
+    function scaleLinear(d0,d1,r0,r1){ const span = d1 - d0 || 1; return v => r0 + ((v - d0) / span) * (r1 - r0); }
+    function niceTicks(min,max,count){ const span = max-min; const step = span/(count-1); const ticks = []; for(let i=0;i<count;i++) ticks.push(Math.round((min + i*step)*100)/100); return ticks; }
+    function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+
+    function setTooltipHtml(tooltip, html) {
+      if (window.MathJax && window.MathJax.typesetClear) {
+        window.MathJax.typesetClear([tooltip]);
+      }
+      tooltip.innerHTML = html;
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise([tooltip]).catch(() => {});
+      }
+    }
+
+    function drawPanel(svgId, tooltipId, dataSets, xlim, ylim){
+      const svg = document.getElementById(svgId); const tooltip = document.getElementById(tooltipId);
+      const vb = svg.viewBox.baseVal; const W = vb.width, H = vb.height;
+      const margin = {left:72, right:20, top:0, bottom:72}; const inner = {left:margin.left, top:margin.top, width: W - margin.left - margin.right, height: H - margin.top - margin.bottom};
+      while(svg.firstChild) svg.removeChild(svg.firstChild);
+        const oldAxisLabel = svg.parentElement.querySelector('.axis-html-label');
+        if (oldAxisLabel) oldAxisLabel.remove();
+        const g = svgEl('g'); svg.appendChild(g);
+
+      // domain and interaction state (will be used by interactive redraw)
+      const defaultDomain = { xMin: xlim[0], xMax: xlim[1], yMin: ylim[0], yMax: ylim[1] };
+      const domain = { ...defaultDomain };
+      const panBounds = {
+        xMin: defaultDomain.xMin - (defaultDomain.xMax - defaultDomain.xMin) * 0.2,
+        xMax: defaultDomain.xMax + (defaultDomain.xMax - defaultDomain.xMin) * 0.2,
+        yMin: defaultDomain.yMin - (defaultDomain.yMax - defaultDomain.yMin) * 0.2,
+        yMax: defaultDomain.yMax + (defaultDomain.yMax - defaultDomain.yMin) * 0.2
+      };
+      const minSpanX = (defaultDomain.xMax - defaultDomain.xMin) / 80;
+      const minSpanY = (defaultDomain.yMax - defaultDomain.yMin) / 80;
+
+      let xScale = null;
+      let yScale = null;
+      let invXScale = null;
+      let invYScale = null;
+
+      // draw function that uses current domain
+      function drawChart() {
+        while (g.firstChild) g.removeChild(g.firstChild);
+        // remove previous HTML axis label to avoid duplicates after redraw
+        const prevAxis = svg.parentElement.querySelector('.axis-html-label');
+        if (prevAxis) prevAxis.remove();
+        xScale = scaleLinear(domain.xMin, domain.xMax, inner.left, inner.left + inner.width);
+        yScale = scaleLinear(domain.yMin, domain.yMax, inner.top + inner.height, inner.top);
+        invXScale = scaleLinear(inner.left, inner.left + inner.width, domain.xMin, domain.xMax);
+        invYScale = scaleLinear(inner.top + inner.height, inner.top, domain.yMin, domain.yMax);
+
+        // grid & axes
+        const grid = svgEl('g');
+        const xTicks = niceTicks(domain.xMin, domain.xMax, 6);
+        const yTicks = niceTicks(domain.yMin, domain.yMax, 6);
+        xTicks.forEach(t=>{ const x = xScale(t); grid.appendChild(svgEl('line',{x1:x,y1:inner.top,x2:x,y2:inner.top+inner.height,stroke:'#eee','stroke-width':1})); const tx = svgEl('text',{x:x,y:inner.top+inner.height+22,'text-anchor':'middle',class:'tick-label'}); tx.textContent = t; grid.appendChild(tx); });
+        yTicks.forEach(t=>{ const y = yScale(t); grid.appendChild(svgEl('line',{x1:inner.left,y1:y,x2:inner.left+inner.width,y2:y,stroke:'#eee','stroke-width':1})); const lbl = svgEl('text',{x:inner.left-10,y:y+4,'text-anchor':'end',class:'tick-label'}); const formattedY = (svgId === 'codebook-chart' && Math.abs(t - Math.round(t)) > 1e-8) ? t.toFixed(1) : t; lbl.textContent = formattedY; grid.appendChild(lbl); });
+        g.appendChild(grid);
+
+        g.appendChild(svgEl('line',{x1:inner.left,y1:inner.top,x2:inner.left,y2:inner.top+inner.height,stroke:'#777','stroke-width':1.2}));
+        g.appendChild(svgEl('line',{x1:inner.left,y1:inner.top+inner.height,x2:inner.left+inner.width,y2:inner.top+inner.height,stroke:'#777','stroke-width':1.2}));
+
+        // axis labels
+        const axisLabel = document.createElement('div');
+        axisLabel.className = 'axis-html-label';
+        axisLabel.style.left = '0';
+        axisLabel.style.right = '0';
+        axisLabel.style.top = `${((inner.top + inner.height + 34) / H) * 100}%`;
+        axisLabel.style.textAlign = 'center';
+        axisLabel.append('Storage Compression Ratio (');
+
+        const mathSpan = document.createElement('span');
+        mathSpan.className = 'axis-tex';
+        mathSpan.innerHTML = '\\(\\mathrm{CR}_{s} \\times\\)';
+        axisLabel.appendChild(mathSpan);
+
+        axisLabel.append(')');
+        svg.parentElement.appendChild(axisLabel);
+        if (window.MathJax && window.MathJax.typesetPromise) {
+          window.MathJax.typesetPromise([mathSpan]).catch(() => {});
+        }
+        const yl = svgEl('text',{x:16,y:inner.top+inner.height/2,transform:`rotate(-90 16 ${inner.top+inner.height/2})`,'text-anchor':'middle',class:'axis-label'}); yl.textContent = 'Quantized PSNR (dB)'; g.appendChild(yl);
+
+        // draw series
+        const seriesGroup = svgEl('g', {'clip-path': `url(#${svgId}-clip)`});
+        seriesOrder.forEach((key, idx)=>{
+          let pts = [];
+          if(dataSets && dataSets.cr && dataSets.psnr && Array.isArray(dataSets.cr[key]) ){
+            const xs = dataSets.cr[key]; const ys = dataSets.psnr[key]; pts = xs.map((c,i)=>({x:c, y: ys[i]}));
+          } else if(dataSets && dataSets[key] && Array.isArray(dataSets[key].cr)){
+            const xs = dataSets[key].cr; const ys = dataSets[key].psnr; pts = xs.map((c,i)=>({x:c, y: ys[i]}));
+          } else return;
+
+          const line = pts.map((p,i)=> (i===0?`M ${xScale(p.x)} ${yScale(p.y)}`:`L ${xScale(p.x)} ${yScale(p.y)}`)).join(' ');
+          // create path element for the series and mark with data-series for identification
+          const pathEl = svgEl('path',{d:line,stroke:colors[idx],fill:'none','stroke-width':1.6,'stroke-linejoin':'round','data-series':key,'class':'series-path'});
+          seriesGroup.appendChild(pathEl);
+
+          // create circles (visual points) and attach event listeners so hovering points also highlights series
+          pts.forEach((p,i)=>{
+            const cx = xScale(p.x), cy = yScale(p.y);
+            const isDefault = i === (svgId === 'codebook-chart' ? 3 : 1);
+            const circle = svgEl('circle', {cx, cy, r:6, fill:colors[idx], opacity:0.9, stroke:isDefault ? '#111' : 'none', 'stroke-width':isDefault ? 2.5 : 0, 'data-series':key, 'data-default':isDefault, 'class':'series-point'});
+            // event handlers will reuse the same closures as the path handlers
+            seriesGroup.appendChild(circle);
+
+            // mouse enter on point should show a point-local label, while still highlighting the full series
+            circle.addEventListener('mouseenter', (ev)=>{ highlightSeries(ev, p, i); });
+            circle.addEventListener('mousemove', (ev)=>{ moveTooltip(ev); });
+            circle.addEventListener('mouseleave', ()=>{ unhighlightSeries(); });
+          });
+
+          // handlers: highlight this series and show aggregated tooltip
+          function highlightSeries(ev, point, pointIndex){
+            const allPaths = seriesGroup.querySelectorAll('.series-path');
+            allPaths.forEach(p => { if(p !== pathEl) p.setAttribute('opacity','0.25'); else p.setAttribute('opacity','1'); });
+            const allPoints = seriesGroup.querySelectorAll('.series-point');
+            allPoints.forEach(c => {
+              if (c.getAttribute('data-series') === key) { c.setAttribute('r','7'); c.setAttribute('opacity','1'); }
+              else { c.setAttribute('r','5'); c.setAttribute('opacity','0.35'); }
+            });
+            const extra = (svgId === 'codebook-chart' && dataSets && dataSets.Km && Array.isArray(dataSets.Km[key]))
+              ? `<br>\\(K_m\\): ${dataSets.Km[key][pointIndex]}`
+              : (dataSets && dataSets[key] && Array.isArray(dataSets[key].tao))
+                ? `<br>\\(\\tau_r\\): ${dataSets[key].tao[pointIndex]}`
+                : '';
+            const actualK = svgId === 'codebook-chart' ? dataSets.actualK[key][pointIndex] : dataSets[key].actualK[pointIndex];
+            const isDefault = pointIndex === (svgId === 'codebook-chart' ? 3 : 1);
+            const html = `<strong>${seriesNames[key]}</strong>CR<sub>s</sub>: ${point.x.toFixed(2)}&times;<br>PSNR: ${point.y.toFixed(2)} dB${extra}<br>Actual K: ${actualK}${isDefault ? '<br><b>Default configuration</b>' : ''}`;
+            const rect = svg.parentElement.getBoundingClientRect();
+            tooltip.style.left = (ev.clientX - rect.left + 12) + 'px';
+            tooltip.style.top = (ev.clientY - rect.top + 12) + 'px';
+            tooltip.style.opacity = '1';
+            setTooltipHtml(tooltip, html);
+          }
+
+          function moveTooltip(ev){ const rect = svg.parentElement.getBoundingClientRect(); tooltip.style.left = (ev.clientX - rect.left + 12) + 'px'; tooltip.style.top = (ev.clientY - rect.top + 12) + 'px'; }
+
+          function unhighlightSeries(){ const allPaths = seriesGroup.querySelectorAll('.series-path'); allPaths.forEach(p => p.setAttribute('opacity','1')); const allPoints = seriesGroup.querySelectorAll('.series-point'); allPoints.forEach(c => { c.setAttribute('r','6'); c.setAttribute('opacity','0.9'); }); tooltip.style.opacity='0'; }
+
+          pathEl.addEventListener('mouseenter', (ev)=>{ highlightSeries(ev, pts[0], 0); });
+          pathEl.addEventListener('mousemove', moveTooltip);
+          pathEl.addEventListener('mouseleave', unhighlightSeries);
+        });
+
+        g.appendChild(seriesGroup);
+
+        // legend (position at left-bottom inside plot)
+        const legend = svgEl('g');
+        const lx = inner.left + 6;
+        const itemHeight = 18;
+        const totalH = seriesOrder.length * itemHeight;
+        let ly = inner.top + inner.height - totalH - 6;
+        if (ly < inner.top + 6) ly = inner.top + 6;
+        seriesOrder.forEach((key, idx)=>{
+          const rect = svgEl('rect',{x:lx,y:ly,width:12,height:8,fill:colors[idx]});
+          legend.appendChild(rect);
+          const t = svgEl('text',{x:lx+18,y:ly+8,class:'legend-label'});
+          t.textContent = seriesNames[key];
+          legend.appendChild(t);
+          ly += itemHeight;
+        });
+        g.appendChild(legend);
+      }
+
+      // setup clipping defs
+      const defs = svgEl('defs');
+      const clipPath = svgEl('clipPath',{id: `${svgId}-clip`});
+      clipPath.appendChild(svgEl('rect',{x: inner.left, y: inner.top, width: inner.width, height: inner.height}));
+      defs.appendChild(clipPath); svg.appendChild(defs);
+
+      // interaction helpers from size_psnr_num
+      function clampDomain(domainMin, domainMax, globalMin, globalMax, minSpan) {
+        let min = domainMin; let max = domainMax; let span = max - min; const globalSpan = globalMax - globalMin;
+        if (span < minSpan) {
+          const center = (min + max) / 2;
+          min = center - minSpan / 2; max = center + minSpan / 2; span = max - min;
+        }
+        if (span > globalSpan) { min = globalMin; max = globalMax; span = globalSpan; }
+        if (min < globalMin) { max += (globalMin - min); min = globalMin; }
+        if (max > globalMax) { min -= (max - globalMax); max = globalMax; }
+        min = Math.max(globalMin, min); max = Math.min(globalMax, max);
+        return { min, max };
+      }
+
+      function clientToSvg(clientX, clientY) { const pt = svg.createSVGPoint(); pt.x = clientX; pt.y = clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+      function inPlotArea(pt) { return pt.x >= inner.left && pt.x <= (inner.left + inner.width) && pt.y >= inner.top && pt.y <= (inner.top + inner.height); }
+
+      function resetZoom() { domain.xMin = defaultDomain.xMin; domain.xMax = defaultDomain.xMax; domain.yMin = defaultDomain.yMin; domain.yMax = defaultDomain.yMax; drawChart(); }
+
+      // attach interactions
+      const base = svgId.replace('-chart','');
+      const panBtn = document.getElementById('tool-pan-' + base);
+      const zoomBtn = document.getElementById('tool-zoom-' + base);
+      const homeBtn = document.getElementById('tool-home-' + base);
+
+      svg.addEventListener('wheel', (ev) => {
+        ev.preventDefault(); const p = clientToSvg(ev.clientX, ev.clientY); if (!inPlotArea(p)) return;
+        const factor = Math.exp((-ev.deltaY) * 0.0012); const px = (p.x - inner.left) / inner.width; const py = (p.y - inner.top) / inner.height;
+        const spanX = domain.xMax - domain.xMin; const spanY = domain.yMax - domain.yMin; const newSpanX = spanX / factor; const newSpanY = spanY / factor;
+        const anchorX = invXScale(p.x); const anchorY = invYScale(p.y);
+        let newXMin = anchorX - px * newSpanX; let newXMax = newXMin + newSpanX; let newYMax = anchorY + py * newSpanY; let newYMin = newYMax - newSpanY;
+        const clampedX = clampDomain(newXMin, newXMax, defaultDomain.xMin, defaultDomain.xMax, minSpanX);
+        const clampedY = clampDomain(newYMin, newYMax, defaultDomain.yMin, defaultDomain.yMax, minSpanY);
+        domain.xMin = clampedX.min; domain.xMax = clampedX.max; domain.yMin = clampedY.min; domain.yMax = clampedY.max; drawChart();
+      }, { passive: false });
+
+      svg.addEventListener('dblclick', (ev)=>{ ev.preventDefault(); resetZoom(); });
+
+      const sel = svg.parentElement.querySelector('.selection-rect');
+      let selecting = false; let panning = false; let interactionMode = 'pan'; let startClient = null; let lastPanPoint = null;
+
+      function setInteractionMode(mode) {
+        interactionMode = mode;
+        if (panBtn) panBtn.classList.toggle('is-active', mode === 'pan');
+        if (zoomBtn) zoomBtn.classList.toggle('is-active', mode === 'zoom');
+        updateToolbarImages();
+      }
+
+      function updateBtnImage(btn) { const img = btn && btn.querySelector && btn.querySelector('.tool-img'); if (!img) return; const dark = img.dataset.dark || img.src; const light = img.dataset.light || dark; img.src = btn.classList.contains('is-active') ? light : dark; }
+      function updateToolbarImages() { [panBtn, zoomBtn, homeBtn].forEach(updateBtnImage); }
+
+      [panBtn, zoomBtn, homeBtn].forEach((btn)=>{ if(!btn) return; const img = btn.querySelector('.tool-img'); btn.addEventListener('mouseenter', ()=>{ img.src = img.dataset.light || img.dataset.dark || img.src; }); btn.addEventListener('mouseleave', ()=>{ img.src = btn.classList.contains('is-active') ? img.dataset.light || img.dataset.dark : img.dataset.dark || img.dataset.light; }); });
+
+      svg.parentElement.addEventListener('mousedown', (ev)=>{
+        if (ev.button !== 0) return; const startSvg = clientToSvg(ev.clientX, ev.clientY); if (!inPlotArea(startSvg)) return;
+        if (interactionMode === 'zoom') { selecting = true; const rect = svg.parentElement.getBoundingClientRect(); startClient = { x: ev.clientX - rect.left, y: ev.clientY - rect.top }; sel.style.left = `${startClient.x}px`; sel.style.top = `${startClient.y}px`; sel.style.width='0px'; sel.style.height='0px'; sel.style.display='block'; return; }
+        panning = true; lastPanPoint = startSvg; svg.parentElement.classList.add('is-grabbing'); ev.preventDefault();
+      });
+
+      window.addEventListener('mousemove', (ev)=>{
+        if (panning) { const current = clientToSvg(ev.clientX, ev.clientY); const shiftX = invXScale(lastPanPoint.x) - invXScale(current.x); const shiftY = invYScale(lastPanPoint.y) - invYScale(current.y);
+          const clampedX = clampDomain(domain.xMin + shiftX, domain.xMax + shiftX, panBounds.xMin, panBounds.xMax, minSpanX);
+          const clampedY = clampDomain(domain.yMin + shiftY, domain.yMax + shiftY, panBounds.yMin, panBounds.yMax, minSpanY);
+          domain.xMin = clampedX.min; domain.xMax = clampedX.max; domain.yMin = clampedY.min; domain.yMax = clampedY.max; lastPanPoint = current; drawChart(); return; }
+        if (!selecting) return; const rect = svg.parentElement.getBoundingClientRect(); const cur = { x: ev.clientX - rect.left, y: ev.clientY - rect.top }; const x = Math.min(startClient.x, cur.x); const y = Math.min(startClient.y, cur.y); const w = Math.abs(cur.x - startClient.x); const h = Math.abs(cur.y - startClient.y); sel.style.left = `${x}px`; sel.style.top = `${y}px`; sel.style.width = `${w}px`; sel.style.height = `${h}px`;
+      });
+
+      window.addEventListener('mouseup', (ev)=>{
+        if (panning) { panning=false; svg.parentElement.classList.remove('is-grabbing'); }
+        if (!selecting) return; selecting=false; const rect = svg.parentElement.getBoundingClientRect(); const sx = parseFloat(sel.style.left||'0'); const sy = parseFloat(sel.style.top||'0'); const sw = parseFloat(sel.style.width||'0'); const sh = parseFloat(sel.style.height||'0'); sel.style.display='none'; if (sw<8 || sh<8) return; const p1 = clientToSvg(rect.left + sx, rect.top + sy); const p2 = clientToSvg(rect.left + sx + sw, rect.top + sy + sh); const x1 = clamp(Math.min(p1.x,p2.x), inner.left, inner.left+inner.width); const x2 = clamp(Math.max(p1.x,p2.x), inner.left, inner.left+inner.width); const y1 = clamp(Math.min(p1.y,p2.y), inner.top, inner.top+inner.height); const y2 = clamp(Math.max(p1.y,p2.y), inner.top, inner.top+inner.height); if ((x2-x1)<2 || (y2-y1)<2) return; let newXMin = invXScale(x1); let newXMax = invXScale(x2); let newYMax = invYScale(y1); let newYMin = invYScale(y2); const clampedX = clampDomain(newXMin,newXMax,defaultDomain.xMin,defaultDomain.xMax,minSpanX); const clampedY = clampDomain(newYMin,newYMax,defaultDomain.yMin,defaultDomain.yMax,minSpanY); domain.xMin = clampedX.min; domain.xMax = clampedX.max; domain.yMin = clampedY.min; domain.yMax = clampedY.max; drawChart();
+      });
+
+      // wire toolbar buttons
+      if (panBtn) panBtn.addEventListener('click', ()=>{ setInteractionMode('pan'); updateToolbarImages(); });
+      if (zoomBtn) zoomBtn.addEventListener('click', ()=>{ setInteractionMode('zoom'); updateToolbarImages(); });
+      if (homeBtn) homeBtn.addEventListener('click', ()=>{ resetZoom(); updateToolbarImages(); });
+
+      // initial draw
+      drawChart();
+      setInteractionMode('pan');
+
+      return { svg, g, inner, xScale, yScale };
+    }
+
+    // Render codebook sweep with the current MATLAB plot limits.
+    drawPanel('codebook-chart','codebook-tooltip', codebookData, [8,60], [36.5,44.2]);
+
+    // Render threshold sweep; include every measured operating point.
+    // For threshData we use stored objects with cr/psnr per series key
+    const threshNormalized = {};
+    ['SS1A_Real','SS1A_Virtual','Proba2','VenusExpress','Acrimsat'].forEach(k=>{
+      threshNormalized[k] = threshData[k] || null;
+    });
+    drawPanel('thresh-chart','thresh-tooltip', threshNormalized, [10,44], [31,45]);
+  </script>
+</body>
+</html>
